@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Building Utilities Dashboard</title>
+<style>
+@font-face{font-family:Anuphan;src:url(assets/anuphan-thai-wght-normal.woff2) format("woff2");font-weight:100 700;unicode-range:U+0E00-0E7F,U+200C-200D,U+25CC}
+@font-face{font-family:Anuphan;src:url(assets/anuphan-latin-wght-normal.woff2) format("woff2");font-weight:100 700;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212}
+:root{--bg:#110f29;--card:#1d1a3d;--line:#373263;--ink:#f5f3ff;--ink2:#c3bedf;--ink3:#9d97c2;--track:#332e5c;
+--fuel:#e8843c;--elec:#e0b020;--water:#3f9be0;--waste:#1fa58f;--ghg:#a98bf0;--base:#d4702a;--cur:#1fa58f;--good:#5fd39a;--bad:#ff9a93}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Anuphan,"Noto Sans Thai","Leelawadee UI",Tahoma,sans-serif}
+.wrap{max-width:1360px;margin:auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.brand{display:flex;gap:14px;align-items:center}.brand img{height:56px;border-radius:8px}
+h1{font-size:24px;line-height:1.25;margin:0;font-weight:700}.brand p{margin:2px 0 0;color:var(--ink2);font-size:15px}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.filters label{display:grid;gap:4px;font-size:14px;color:var(--ink2)}
+select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:42px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:2px solid var(--ghg);outline-offset:2px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.note{border:1px solid #8a6d1c;background:#2d2618;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:15px}
+.note.err{border-color:#a5443f;background:#341b22}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c8{grid-column:span 8}.c12{grid-column:span 12}
+h2{font-size:17px;font-weight:600;margin:0;display:flex;align-items:center;gap:8px}
+h2 i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.sub{font-size:14px;color:var(--ink3);margin:0}
+.big{font-size:32px;font-weight:700;line-height:1.2;margin:10px 0 2px}.big small{font-size:16px;font-weight:500;color:var(--ink2)}
+.delta{font-size:14px;font-weight:600;margin:0;color:var(--ink2)}.delta.good{color:var(--good)}.delta.bad{color:var(--bad)}
+.co2{margin:10px 0 0;font-size:15px;color:var(--ink2)}.co2 b{color:var(--ink)}
+.rows{margin-top:14px;display:grid;gap:10px}
+.row{font-size:15px}.row div{display:flex;justify-content:space-between;gap:8px}.row b{font-weight:600;white-space:nowrap}
+.bar{height:8px;border-radius:4px;background:var(--track);margin-top:4px;overflow:hidden}.bar span{display:block;height:100%;background:var(--c);border-radius:0 4px 4px 0}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.legend{display:flex;gap:18px;font-size:14px;color:var(--ink2);margin:10px 0 0}.legend span::before{content:"";display:inline-block;width:18px;height:3px;border-radius:2px;background:var(--c);vertical-align:middle;margin-right:7px}
+#chart{position:relative}svg{display:block;width:100%;height:auto;touch-action:pan-y}svg text{font-family:inherit;fill:var(--ink2);font-size:14px}
+#tip{position:absolute;top:0;pointer-events:none;background:#0c0a20;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px;white-space:nowrap}
+#tip[hidden]{display:none}
+.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:14px}
+.award .pics{display:flex;gap:12px;height:130px}.award img{height:130px;max-width:48%;object-fit:contain;border-radius:6px}
+.award p{margin:8px 0 0;font-weight:600}.award p+p{margin:0;font-weight:400;color:var(--ink2);font-size:15px}
+summary{cursor:pointer;font-weight:600;min-height:28px}.scroll{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--ink2);font-weight:600}
+footer{margin-top:16px;color:var(--ink3);font-size:14px}
+@media(max-width:1100px){.c3,.c4{grid-column:span 6}.c8{grid-column:span 12}}
+@media(max-width:640px){.c3,.c4,.c8{grid-column:span 12}h1{font-size:21px}}
+@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.filters,details{display:none}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><img id="logo" alt=""><div><h1 id="title">Building Utilities Dashboard</h1><p id="org"></p></div></div>
+  <div class="filters">
+    <label>ตั้งแต่เดือน<select id="from"></select></label>
+    <label>ถึงเดือน<select id="to"></select></label>
+    <div class="seg" id="bld" role="group" aria-label="เลือกอาคาร"></div>
+  </div>
+</header>
+<div id="notes"></div>
+<main class="grid" id="main" hidden>
+  <section class="card c4" id="k-ghg"></section>
+  <section class="card c4" id="k-bec"></section>
+  <section class="card c4" id="k-vis"></section>
+  <section class="card c3" id="k-elec"></section>
+  <section class="card c3" id="k-water"></section>
+  <section class="card c3" id="k-fuel"></section>
+  <section class="card c3" id="k-waste"></section>
+  <section class="card c12">
+    <div class="top"><h2 id="ctitle"></h2><div class="seg" id="metric" role="group" aria-label="เลือกข้อมูลในกราฟ"></div></div>
+    <div class="legend" id="legend"></div>
+    <div id="chart"></div>
+  </section>
+  <section class="card c12"><h2 style="--c:var(--elec)"><i></i>รางวัลและการรับรอง</h2><div class="awards" id="awards"></div></section>
+  <section class="card c12"><details><summary>ดูตารางข้อมูลรายเดือน</summary><div class="scroll"><table id="table"></table></div></details></section>
+</main>
+<footer id="foot"></footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const TH=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const NUM=["open_days","visitors","lighting_kwh","aircon_kwh","equipment_kwh","water_office_m3","water_garden_m3","gasoline_l","diesel_l","waste_general_kg","waste_recycle_kg","waste_wet_kg","waste_hazard_kg"];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=(n,d=0)=>n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const mName=k=>TH[+k.slice(5)-1]+" "+k.slice(0,4);
+let cfg,rows=[],months=[],buildings=[],S={from:"",to:"",b:"",metric:"ghg"};
+
+function csv(t){
+  const out=[];let r=[],c="",q=false;t=t.replace(/^\uFEFF/,"");
+  for(let i=0;i<t.length;i++){const x=t[i];
+    if(q){if(x=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=x}
+    else if(x=='"')q=true;else if(x==","){r.push(c);c=""}
+    else if(x=="\n"){r.push(c);out.push(r);r=[];c=""}else if(x!="\r")c+=x}
+  if(c||r.length){r.push(c);out.push(r)}
+  return out.filter(r=>r.some(v=>v.trim()));
+}
+// Excel มักเปลี่ยน 2026-01 เป็น Jan-26 จึงรองรับทั้งสองแบบ
+function month(v){
+  v=v.trim();let m=v.match(/^(\d{4})-(\d{1,2})(-\d{1,2})?$/),y,n;
+  if(m){y=+m[1];n=+m[2]}else if(m=v.match(/^([A-Za-z]{3})-(\d{2}|\d{4})$/)){
+    n=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[1].toLowerCase())+1;y=+m[2];if(y<100)y+=2000}
+  if(!n||n>12)return null;if(y>2400)y-=543;return y+"-"+String(n).padStart(2,"0");
+}
+function load(text){
+  const t=csv(text),h=t[0].map(x=>x.trim()),bad=[],seen=new Set;
+  const miss=["month","building",...NUM].filter(c=>!h.includes(c));
+  if(miss.length)throw Error("ไฟล์ monthly.csv ขาดคอลัมน์: "+miss.join(", "));
+  t.slice(1).forEach((r,i)=>{
+    const o={};h.forEach((k,j)=>o[k]=(r[j]||"").trim());
+    const k=month(o.month);let ok=k&&o.building;
+    for(const c of NUM){const n=o[c]===""?0:Number(o[c].replace(/,/g,""));if(!isFinite(n)||n<0)ok=false;o[c]=n}
+    const id=k+"|"+o.building;if(seen.has(id))ok=false;
+    if(!ok){bad.push(i+2);return}seen.add(id);o.month=k;rows.push(o)});
+  if(!rows.length)throw Error("ไม่พบข้อมูลที่ใช้ได้ใน monthly.csv");
+  if(bad.length)note("ข้ามบรรทัดที่ข้อมูลผิดหรือซ้ำใน monthly.csv: บรรทัดที่ "+bad.join(", "),true);
+  months=[...new Set(rows.map(r=>r.month))].sort();buildings=[...new Set(rows.map(r=>r.building))].sort();
+}
+function note(t,err){const d=document.createElement("div");d.className="note"+(err?" err":"");d.textContent=t;$("notes").append(d)}
+
+function agg(ms){
+  const set=new Set(ms),o=Object.fromEntries(NUM.map(c=>[c,0])),days={};
+  rows.filter(r=>set.has(r.month)&&(!S.b||r.building==S.b)).forEach(r=>{NUM.forEach(c=>o[c]+=r[c]);days[r.month]=Math.max(days[r.month]||0,r.open_days)});
+  const e=cfg.emission_factors_kgco2e;
+  o.days=Object.values(days).reduce((a,b)=>a+b,0);
+  o.elec=o.lighting_kwh+o.aircon_kwh+o.equipment_kwh;o.water=o.water_office_m3+o.water_garden_m3;o.fuel=o.gasoline_l+o.diesel_l;
+  o.waste=o.waste_general_kg+o.waste_recycle_kg+o.waste_wet_kg+o.waste_hazard_kg;
+  o.gElec=o.elec*e.electricity_per_kwh/1000;o.gWater=o.water*e.water_per_m3/1000;o.gWaste=o.waste*e.waste_per_kg/1000;
+  o.gFuel=(o.gasoline_l*e.gasoline_per_litre+o.diesel_l*e.diesel_per_litre)/1000;o.ghg=o.gElec+o.gWater+o.gWaste+o.gFuel;
+  return o;
+}
+const METRICS={ghg:["ก๊าซเรือนกระจก","tCO₂e",1],elec:["ไฟฟ้า","kWh",0],water:["น้ำประปา","m³",0],fuel:["เชื้อเพลิง","ลิตร",0],waste:["ขยะ","กก.",0]};
+
+function render(){
+  const sel=months.filter(m=>m>=S.from&&m<=S.to),a=agg(sel);
+  // เทียบเดือนของปีล่าสุดที่เลือก กับเดือนเดียวกันของปีฐาน
+  const y=S.to.slice(0,4),by=String(cfg.base_year);
+  const pair=sel.filter(m=>m.startsWith(y)&&months.includes(by+m.slice(4))),can=y!=by&&pair.length;
+  const A=can&&agg(pair),B=can&&agg(pair.map(m=>by+m.slice(4)));
+  const delta=k=>{
+    if(!can||!B[k])return '<p class="delta">ไม่มีข้อมูลปีฐานให้เทียบ</p>';
+    const p=(A[k]/B[k]-1)*100;if(Math.abs(p)<.05)return '<p class="delta">→ คงที่ เทียบปี '+by+'</p>';
+    return `<p class="delta ${p<0?"good":"bad"}">${p<0?"▼ ลดลง":"▲ เพิ่มขึ้น"} ${fmt(Math.abs(p),1)}% เทียบปี ${by}</p>`};
+  const card=(id,color,name,sub,val,unit,d,k,co2,parts)=>{
+    const tot=parts.reduce((s,p)=>s+p[1],0)||1;
+    $(id).style.setProperty("--c",`var(--${color})`);
+    $(id).innerHTML=`<h2><i></i>${name}</h2><p class="sub">${sub}</p><p class="big">${fmt(val,d)} <small>${unit}</small></p>${delta(k)}`+
+    (co2==null?"":`<p class="co2">ปล่อยก๊าซ <b>${fmt(co2,2)}</b> tCO₂e</p>`)+
+    `<div class="rows">${parts.map(p=>`<div class="row"><div><span>${p[0]}</span><b>${fmt(p[1],p[2]??d)}${p[3]||""}</b></div><div class="bar"><span style="width:${p[1]/tot*100}%"></span></div></div>`).join("")}</div>`};
+  card("k-ghg","ghg","การปล่อยก๊าซเรือนกระจก","รวม Scope 1, 2 และ 3",a.ghg,"tCO₂e",2,"ghg",null,[["Scope 1 เชื้อเพลิง",a.gFuel],["Scope 2 ไฟฟ้า",a.gElec],["Scope 3 น้ำประปาและขยะ",a.gWater+a.gWaste]]);
+  card("k-elec","elec","ไฟฟ้า","Scope 2",a.elec,"kWh",0,"elec",a.gElec,[["เครื่องปรับอากาศ",a.aircon_kwh],["แสงสว่าง",a.lighting_kwh],["อุปกรณ์ไฟฟ้า",a.equipment_kwh]]);
+  card("k-water","water","น้ำประปา","Scope 3",a.water,"m³",2,"water",a.gWater,[["สำนักงาน",a.water_office_m3],["รดน้ำต้นไม้",a.water_garden_m3]]);
+  card("k-fuel","fuel","เชื้อเพลิง","Scope 1",a.fuel,"ลิตร",2,"fuel",a.gFuel,[["ดีเซล",a.diesel_l],["เบนซิน",a.gasoline_l]]);
+  card("k-waste","waste","ขยะ",cfg.emission_factors_kgco2e.waste_per_kg?"Scope 3":"ยังไม่รวมในยอดก๊าซเรือนกระจก",a.waste,"กก.",2,"waste",cfg.emission_factors_kgco2e.waste_per_kg?a.gWaste:null,[["ทั่วไป",a.waste_general_kg],["รีไซเคิล",a.waste_recycle_kg],["เปียก",a.waste_wet_kg],["อันตราย",a.waste_hazard_kg]]);
+  const ar=cfg.floor_area_m2,area=S.b?ar[S.b]:buildings.reduce((s,b)=>s+ar[b],0),lim=cfg.bec_limit_kwh_m2_year,eui=a.elec/area*12/sel.length,ok=eui<=lim;
+  $("k-bec").style.setProperty("--c","var(--elec)");
+  $("k-bec").innerHTML=`<h2><i></i>ดัชนีการใช้พลังงาน เทียบเกณฑ์ BEC</h2><p class="sub">เฉลี่ยต่อปี จากข้อมูล ${sel.length} เดือน</p>`+(isFinite(eui)?
+   `<p class="big">${fmt(eui,2)} <small>kWh/m²/ปี</small></p><p class="delta ${ok?"good":"bad"}">${ok?"✓ ผ่านเกณฑ์":"✕ เกินเกณฑ์"} BEC</p>
+   <div class="rows"><div class="row"><div><span>เกณฑ์ไม่เกิน</span><b>${fmt(lim)} kWh/m²/ปี</b></div><div class="bar"><span style="width:${Math.min(100,eui/lim*100)}%"></span></div></div></div><p class="co2">ใช้ไป <b>${fmt(eui/lim*100,1)}%</b> ของเกณฑ์ · พื้นที่ ${fmt(area)} m²</p>`:
+   '<p class="delta">ยังไม่ได้ใส่พื้นที่อาคารใน config.json</p>');
+  $("k-vis").style.setProperty("--c","var(--water)");
+  $("k-vis").innerHTML=`<h2><i></i>ผู้มาติดต่อ</h2><p class="sub">ในช่วงที่เลือก</p><p class="big">${fmt(a.visitors)} <small>คน</small></p>${delta("visitors").replace(/ (good|bad)"/,'"')}
+   <p class="co2">เฉลี่ย <b>${a.days?fmt(a.visitors/a.days,2):"-"}</b> คน/วัน จาก ${fmt(a.days)} วันที่เก็บข้อมูล</p><p class="co2">ใช้ไฟฟ้าเฉลี่ย <b>${fmt(a.elec/sel.length)}</b> kWh/เดือน</p>`;
+  $("foot").textContent=`ช่วงข้อมูล ${mName(sel[0])} – ${mName(sel.at(-1))}`+(can?` · การเทียบปีฐานใช้เดือน ${TH[+pair[0].slice(5)-1]}–${TH[+pair.at(-1).slice(5)-1]} ปี ${y} กับช่วงเดียวกันปี ${by}`:"");
+  $("table").innerHTML="<thead><tr><th>เดือน</th>"+Object.values(METRICS).map(m=>`<th>${m[0]} (${m[1]})</th>`).join("")+"</tr></thead><tbody>"+
+   sel.map(m=>{const v=agg([m]);return `<tr><td>${mName(m)}</td>${Object.entries(METRICS).map(([k,x])=>`<td>${fmt(v[k],x[2])}</td>`).join("")}</tr>`}).join("")+"</tbody>";
+  chart(sel);
+}
+function chart(sel){
+  const M=METRICS[S.metric],years=[...new Set(sel.map(m=>m.slice(0,4)))].slice(-2);
+  const col=y=>y==months.at(-1).slice(0,4)?"var(--cur)":"var(--base)";
+  const W=Math.max(340,$("chart").clientWidth||1200),H=W<600?280:320,L=66,R=W<600?14:56,T=20,P=34;
+  const ser=years.map(y=>({y,p:sel.filter(m=>m.startsWith(y)).map(m=>[+m.slice(5)-1,agg([m])[S.metric]])}));
+  const vs=ser.flatMap(s=>s.p.map(p=>p[1]));let lo=Math.min(...vs),hi=Math.max(...vs);const sp=(hi-lo)||hi||1;
+  const raw=sp*1.2/4,pw=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(x=>x*pw).find(x=>x>=raw);
+  lo=Math.max(0,Math.floor((lo-sp*.1)/st)*st);hi=Math.ceil((hi+sp*.05)/st)*st;
+  const X=i=>L+i*(W-L-R)/11,Y=v=>T+(hi-v)/(hi-lo)*(H-T-P);let g="";
+  for(let v=lo;v<=hi+st/2;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-10}" y="${Y(v)+5}" text-anchor="end">${v.toLocaleString("en-US",{maximumFractionDigits:2})}</text>`;
+  TH.forEach((t,i)=>{if(W>=600||i%2==0)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${t}</text>`});
+  ser.forEach(s=>{
+    let d="",prev=-2;s.p.forEach(p=>{d+=(p[0]==prev+1?"L":"M")+X(p[0])+" "+Y(p[1]);prev=p[0]});
+    g+=`<path d="${d}" fill="none" stroke="${col(s.y)}" stroke-width="2.5" stroke-linejoin="round"/>`+s.p.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="${col(s.y)}" stroke="var(--card)" stroke-width="2"/>`).join("");
+    const e=s.p.at(-1);if(W>=600)g+=`<text x="${X(e[0])+10}" y="${Y(e[1])+5}" style="fill:var(--ink);font-weight:600">${s.y}</text>`});
+  $("ctitle").textContent=`${M[0]}รายเดือน (${M[1]})`;
+  $("legend").innerHTML=ser.map(s=>`<span style="--c:${col(s.y)}">ปี ${s.y}</span>`).join("")+(lo>0?"<em style='font-style:normal'>แกนตั้งไม่ได้เริ่มที่ 0</em>":"");
+  $("chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟ${M[0]}รายเดือน ดูตัวเลขได้ในตารางด้านล่าง">${g}<line id="cross" y1="${T}" y2="${H-P}" stroke="var(--ink3)" visibility="hidden"/></svg><div id="tip" hidden></div>`;
+  const svg=$("chart").firstChild,tip=$("tip"),cr=svg.querySelector("#cross");
+  svg.onpointermove=svg.onpointerdown=e=>{
+    const b=svg.getBoundingClientRect(),i=Math.max(0,Math.min(11,Math.round(((e.clientX-b.left)*W/b.width-L)/((W-L-R)/11))));
+    const l=ser.map(s=>[s.y,s.p.find(p=>p[0]==i)]).filter(x=>x[1]);if(!l.length){tip.hidden=true;cr.setAttribute("visibility","hidden");return}
+    tip.innerHTML=`<b>${TH[i]}</b><br>`+l.map(x=>`ปี ${x[0]}: <b>${fmt(x[1][1],M[2])}</b> ${M[1]}`).join("<br>");tip.hidden=false;
+    cr.setAttribute("x1",X(i));cr.setAttribute("x2",X(i));cr.setAttribute("visibility","visible");
+    const px=X(i)*b.width/W;tip.style.left=(px>b.width/2?px-tip.offsetWidth-12:px+12)+"px"};
+  svg.onpointerleave=()=>{tip.hidden=true;cr.setAttribute("visibility","hidden")};
+}
+function seg(id,items,key){
+  $(id).innerHTML=items.map(([v,t])=>`<button type="button" data-v="${esc(v)}" aria-pressed="${S[key]==v}">${esc(t)}</button>`).join("");
+  $(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;S[key]=b.dataset.v;[...$(id).children].forEach(x=>x.setAttribute("aria-pressed",x==b));render()};
+}
+async function get(p){const r=await fetch(p,{cache:"no-cache"});if(!r.ok)throw Error("ไม่พบไฟล์ "+p);return r.text()}
+(async()=>{
+  try{
+    const pre=window.PRELOAD;
+    const c=pre?pre.config:await get("data/config.json");
+    try{cfg=JSON.parse(c)}catch(e){throw Error("ไฟล์ config.json มีรูปแบบผิด ตรวจเครื่องหมาย , และ \" ให้ครบ")}
+    load(pre?pre.csv:await get("data/monthly.csv"));
+    document.title=cfg.title;$("title").textContent=cfg.title;$("org").textContent=cfg.organization;
+    if(cfg.logo)$("logo").src=cfg.logo;else $("logo").remove();
+    if(cfg.sample_data)note("ข้อมูลตัวอย่าง: ยอดรวมทุกช่วงอ้างอิงจากภาพแดชบอร์ดเดิม ส่วนค่ารายเดือนและรายอาคารเป็นค่าจำลอง ห้ามนำไปอ้างอิง");
+    $("awards").innerHTML=cfg.awards.map(a=>`<div class="award"><div class="pics">${a.images.map(i=>`<img src="${esc(i)}" alt="${esc(a.name+" "+a.year)}">`).join("")}</div><p>${esc(a.name)} ${esc(a.year)}</p><p>${esc(a.detail)}</p></div>`).join("");
+    S.from=months[0];S.to=months.at(-1);
+    for(const k of["from","to"]){$(k).innerHTML=months.map(m=>`<option value="${m}">${mName(m)}</option>`).join("");$(k).value=S[k];
+      $(k).onchange=()=>{S[k]=$(k).value;if(S.from>S.to){const o=k=="from"?"to":"from";S[o]=S[k];$(o).value=S[k]}render()}}
+    seg("bld",[["","ทุกอาคาร"],...buildings.map(b=>[b,"อาคาร "+b])],"b");
+    seg("metric",Object.entries(METRICS).map(([k,m])=>[k,m[0]]),"metric");
+    $("main").hidden=false;render();
+    let w=innerWidth;addEventListener("resize",()=>{if(innerWidth!=w){w=innerWidth;render()}});
+  }catch(e){note(location.protocol=="file:"?"เปิดไฟล์นี้ตรงจากเครื่องจะอ่านข้อมูลไม่ได้ ต้องเปิดผ่าน GitHub Pages":"โหลดข้อมูลไม่สำเร็จ: "+e.message,true)}
+})();
+</script>
+</body>
+</html>
