@@ -9,7 +9,7 @@
 @font-face{font-family:Anuphan;src:url(assets/anuphan-thai-wght-normal.woff2) format("woff2");font-weight:100 700;unicode-range:U+0E00-0E7F,U+200C-200D,U+25CC}
 @font-face{font-family:Anuphan;src:url(assets/anuphan-latin-wght-normal.woff2) format("woff2");font-weight:100 700;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212}
 :root{--bg:#110f29;--card:#1d1a3d;--line:#373263;--ink:#f5f3ff;--ink2:#c3bedf;--ink3:#9d97c2;--track:#332e5c;
---fuel:#e8843c;--elec:#e0b020;--water:#3f9be0;--waste:#1fa58f;--ghg:#a98bf0;--base:#d4702a;--cur:#1fa58f;--good:#5fd39a;--bad:#ff9a93}
+--fuel:#e8843c;--elec:#e0b020;--water:#3f9be0;--waste:#1fa58f;--ghg:#a98bf0;--base:#d4702a;--cur:#1fa58f;--old:#8f7ae0;--m-ac:#3f8fd6;--m-li:#b98f10;--m-ou:#1fa58f;--m-sp:#8f7ae0;--good:#5fd39a;--bad:#ff9a93}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Anuphan,"Noto Sans Thai","Leelawadee UI",Tahoma,sans-serif}
 .wrap{max-width:1360px;margin:auto;padding:20px 16px 40px}
@@ -41,6 +41,9 @@ h2 i{width:10px;height:10px;border-radius:3px;background:var(--c)}
 #chart{position:relative}svg{display:block;width:100%;height:auto;touch-action:pan-y}svg text{font-family:inherit;fill:var(--ink2);font-size:14px}
 #tip{position:absolute;top:0;pointer-events:none;background:#0c0a20;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px;white-space:nowrap}
 #tip[hidden]{display:none}
+.floor{display:grid;grid-template-columns:44px 1fr 92px;gap:10px;align-items:center;font-size:14px;margin-top:6px}.floor b{text-align:right;font-weight:600}
+.stack{display:flex;gap:2px;height:16px}.stack span{background:var(--c);min-width:0}.stack span:last-child{border-radius:0 4px 4px 0}
+.legend.sq span::before{width:10px;height:10px;border-radius:3px}.legend{flex-wrap:wrap}
 .awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:14px}
 .award .pics{display:flex;gap:12px;height:130px}.award img{height:130px;max-width:48%;object-fit:contain;border-radius:6px}
 .award p{margin:8px 0 0;font-weight:600}.award p+p{margin:0;font-weight:400;color:var(--ink2);font-size:15px}
@@ -76,6 +79,10 @@ footer{margin-top:16px;color:var(--ink3);font-size:14px}
     <div class="legend" id="legend"></div>
     <div id="chart"></div>
   </section>
+  <section class="card c12" id="floorcard">
+    <div class="top"><div><h2 style="--c:var(--elec)"><i></i>ไฟฟ้ารายชั้น จากมิเตอร์ย่อย (kWh)</h2><p class="sub" id="fsub"></p></div><div class="seg" id="fb" role="group" aria-label="เลือกอาคารของมิเตอร์ย่อย"></div></div>
+    <div class="legend sq" id="flegend"></div><div id="floors"></div>
+  </section>
   <section class="card c12"><h2 style="--c:var(--elec)"><i></i>รางวัลและการรับรอง</h2><div class="awards" id="awards"></div></section>
   <section class="card c12"><details><summary>ดูตารางข้อมูลรายเดือน</summary><div class="scroll"><table id="table"></table></div></details></section>
 </main>
@@ -84,11 +91,12 @@ footer{margin-top:16px;color:var(--ink3);font-size:14px}
 <script>
 const $=id=>document.getElementById(id);
 const TH=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
-const NUM=["open_days","visitors","lighting_kwh","aircon_kwh","equipment_kwh","water_office_m3","water_garden_m3","gasoline_l","diesel_l","waste_general_kg","waste_recycle_kg","waste_wet_kg","waste_hazard_kg"];
+const SITE=["gasoline_l","diesel_l","fuel_cost_baht","open_days","visitors","waste_general_kg","waste_recycle_kg","waste_wet_kg","waste_hazard_kg"];
+const WASTE=SITE.slice(5),TYPES=[["ac","เครื่องปรับอากาศ"],["li","แสงสว่าง"],["ou","เต้ารับและอุปกรณ์"],["sp","สำรอง (Spare)"]];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=(n,d=0)=>n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const mName=k=>TH[+k.slice(5)-1]+" "+k.slice(0,4);
-let cfg,rows=[],months=[],buildings=[],S={from:"",to:"",b:"",metric:"ghg"};
+let cfg,rows=[],shared={},floors=[],months=[],buildings=[],S={from:"",to:"",b:"",metric:"ghg",fb:"A"};
 
 function csv(t){
   const out=[];let r=[],c="",q=false;t=t.replace(/^\uFEFF/,"");
@@ -106,75 +114,104 @@ function month(v){
     n=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[1].toLowerCase())+1;y=+m[2];if(y<100)y+=2000}
   if(!n||n>12)return null;if(y>2400)y-=543;return y+"-"+String(n).padStart(2,"0");
 }
-function load(text){
-  const t=csv(text),h=t[0].map(x=>x.trim()),bad=[],seen=new Set;
-  const miss=["month","building",...NUM].filter(c=>!h.includes(c));
-  if(miss.length)throw Error("ไฟล์ monthly.csv ขาดคอลัมน์: "+miss.join(", "));
+// อ่าน CSV: ช่องว่าง = ยังไม่มีข้อมูล (ไม่ใช่ศูนย์)
+function read(text,file,keys,nums){
+  const t=csv(text),h=t[0].map(x=>x.trim()),bad=[],seen=new Set,out=[];
+  const miss=[...keys,...nums].filter(c=>!h.includes(c));
+  if(miss.length)throw Error("ไฟล์ "+file+" ขาดคอลัมน์: "+miss.join(", "));
   t.slice(1).forEach((r,i)=>{
     const o={};h.forEach((k,j)=>o[k]=(r[j]||"").trim());
-    const k=month(o.month);let ok=k&&o.building;
-    for(const c of NUM){const n=o[c]===""?0:Number(o[c].replace(/,/g,""));if(!isFinite(n)||n<0)ok=false;o[c]=n}
-    const id=k+"|"+o.building;if(seen.has(id))ok=false;
-    if(!ok){bad.push(i+2);return}seen.add(id);o.month=k;rows.push(o)});
+    o.month=month(o.month);let ok=keys.every(k=>o[k]);
+    for(const c of nums){const n=o[c]===""?null:Number(o[c].replace(/,/g,""));if(n!==null&&(!isFinite(n)||n<0))ok=false;o[c]=n}
+    const id=keys.map(k=>o[k]).join("|");if(seen.has(id))ok=false;
+    if(ok){seen.add(id);out.push(o)}else bad.push(i+2)});
+  if(bad.length)note("ข้ามบรรทัดที่ข้อมูลผิดหรือซ้ำใน "+file+": บรรทัดที่ "+bad.join(", "),true);
+  return out;
+}
+function load(d){
+  rows=read(d.monthly,"monthly.csv",["month","building"],["electricity_kwh","water_m3"]);
   if(!rows.length)throw Error("ไม่พบข้อมูลที่ใช้ได้ใน monthly.csv");
-  if(bad.length)note("ข้ามบรรทัดที่ข้อมูลผิดหรือซ้ำใน monthly.csv: บรรทัดที่ "+bad.join(", "),true);
+  read(d.shared,"shared.csv",["month"],SITE).forEach(o=>shared[o.month]=o);
+  floors=read(d.floors,"floors.csv",["month","building","floor","meter"],["kwh"]);
   months=[...new Set(rows.map(r=>r.month))].sort();buildings=[...new Set(rows.map(r=>r.building))].sort();
 }
 function note(t,err){const d=document.createElement("div");d.className="note"+(err?" err":"");d.textContent=t;$("notes").append(d)}
 
-function agg(ms){
-  const set=new Set(ms),o=Object.fromEntries(NUM.map(c=>[c,0])),days={};
-  rows.filter(r=>set.has(r.month)&&(!S.b||r.building==S.b)).forEach(r=>{NUM.forEach(c=>o[c]+=r[c]);days[r.month]=Math.max(days[r.month]||0,r.open_days)});
-  const e=cfg.emission_factors_kgco2e;
-  o.days=Object.values(days).reduce((a,b)=>a+b,0);
-  o.elec=o.lighting_kwh+o.aircon_kwh+o.equipment_kwh;o.water=o.water_office_m3+o.water_garden_m3;o.fuel=o.gasoline_l+o.diesel_l;
-  o.waste=o.waste_general_kg+o.waste_recycle_kg+o.waste_wet_kg+o.waste_hazard_kg;
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const has=(k,m)=>k=="fuel"?!!shared[m]&&shared[m].diesel_l!==null:k=="waste"?!!shared[m]&&WASTE.some(c=>shared[m][c]!==null):k=="visitors"?!!shared[m]&&shared[m].visitors!==null:rows.some(r=>r.month==m&&(!S.b||r.building==S.b));
+function agg(ms,bld=S.b){
+  const set=new Set(ms),e=cfg.emission_factors_kgco2e,o={elec:0,water:0};
+  rows.filter(r=>set.has(r.month)&&(!bld||r.building==bld)).forEach(r=>{o.elec+=r.electricity_kwh||0;o.water+=r.water_m3||0});
+  SITE.forEach(c=>o[c]=sum(ms.map(m=>shared[m]?.[c]||0)));
+  o.fuel=o.gasoline_l+o.diesel_l;o.waste=sum(WASTE.map(c=>o[c]));
   o.gElec=o.elec*e.electricity_per_kwh/1000;o.gWater=o.water*e.water_per_m3/1000;o.gWaste=o.waste*e.waste_per_kg/1000;
-  o.gFuel=(o.gasoline_l*e.gasoline_per_litre+o.diesel_l*e.diesel_per_litre)/1000;o.ghg=o.gElec+o.gWater+o.gWaste+o.gFuel;
+  o.gFuel=(o.gasoline_l*e.gasoline_per_litre+o.diesel_l*e.diesel_per_litre)/1000;
+  o.ghg=o.gElec+o.gWater+(bld?0:o.gFuel+o.gWaste);   // เชื้อเพลิงและขยะไม่ได้แยกอาคาร
   return o;
 }
 const METRICS={ghg:["ก๊าซเรือนกระจก","tCO₂e",1],elec:["ไฟฟ้า","kWh",0],water:["น้ำประปา","m³",0],fuel:["เชื้อเพลิง","ลิตร",0],waste:["ขยะ","กก.",0]};
+const span=p=>{const n=p.map(m=>+m.slice(5)),c=n.every((v,i)=>!i||v==n[i-1]+1);return c?TH[n[0]-1]+(n.length>1?"–"+TH[n.at(-1)-1]:""):n.length+" เดือนที่มีข้อมูลทั้งสองปี"};
 
 function render(){
-  const sel=months.filter(m=>m>=S.from&&m<=S.to),a=agg(sel);
-  // เทียบเดือนของปีล่าสุดที่เลือก กับเดือนเดียวกันของปีฐาน
-  const y=S.to.slice(0,4),by=String(cfg.base_year);
-  const pair=sel.filter(m=>m.startsWith(y)&&months.includes(by+m.slice(4))),can=y!=by&&pair.length;
-  const A=can&&agg(pair),B=can&&agg(pair.map(m=>by+m.slice(4)));
-  const delta=k=>{
-    if(!can||!B[k])return '<p class="delta">ไม่มีข้อมูลปีฐานให้เทียบ</p>';
-    const p=(A[k]/B[k]-1)*100;if(Math.abs(p)<.05)return '<p class="delta">→ คงที่ เทียบปี '+by+'</p>';
-    return `<p class="delta ${p<0?"good":"bad"}">${p<0?"▼ ลดลง":"▲ เพิ่มขึ้น"} ${fmt(Math.abs(p),1)}% เทียบปี ${by}</p>`};
-  const card=(id,color,name,sub,val,unit,d,k,co2,parts)=>{
-    const tot=parts.reduce((s,p)=>s+p[1],0)||1;
+  const sel=months.filter(m=>m>=S.from&&m<=S.to),a=agg(sel),R=cfg.cost_rates_baht,E=cfg.emission_factors_kgco2e;
+  // เทียบเฉพาะเดือนที่มีข้อมูลทั้งปีล่าสุดและปีฐาน
+  const y=S.to.slice(0,4),by=String(cfg.base_year),ref=m=>by+m.slice(4);
+  const pairs=k=>y==by?[]:sel.filter(m=>m.startsWith(y)&&has(k,m)&&has(k,ref(m)));
+  const val=(k,ms)=>{
+    if(k!="ghg")return agg(ms)[k];
+    const f=S.b?[]:ms.filter(m=>has("fuel",m)&&has("fuel",m.startsWith(y)?ref(m):y+m.slice(4))),v=agg(ms);
+    return v.gElec+v.gWater+agg(f).gFuel};
+  const delta=(k,plain)=>{
+    const p=pairs(k);if(!p.length)return `<p class="delta">${y==by?"ปีที่เลือกคือปีฐาน":"ไม่มีข้อมูลให้เทียบปีฐาน"}</p>`;
+    const A=val(k,p),B=val(k,p.map(ref));if(!B)return "";const d=(A/B-1)*100;
+    return `<p class="delta ${plain?"":d<0?"good":"bad"}">${Math.abs(d)<.05?"→ คงที่":(d<0?"▼ ลดลง ":"▲ เพิ่มขึ้น ")+fmt(Math.abs(d),1)+"%"}</p><p class="sub">${span(p)} ${y} เทียบ ${by}</p>`};
+  const card=(id,color,name,sub,v,unit,d,dl,lines,parts)=>{
+    const tot=sum(parts.map(p=>p[1]))||1;
     $(id).style.setProperty("--c",`var(--${color})`);
-    $(id).innerHTML=`<h2><i></i>${name}</h2><p class="sub">${sub}</p><p class="big">${fmt(val,d)} <small>${unit}</small></p>${delta(k)}`+
-    (co2==null?"":`<p class="co2">ปล่อยก๊าซ <b>${fmt(co2,2)}</b> tCO₂e</p>`)+
-    `<div class="rows">${parts.map(p=>`<div class="row"><div><span>${p[0]}</span><b>${fmt(p[1],p[2]??d)}${p[3]||""}</b></div><div class="bar"><span style="width:${p[1]/tot*100}%"></span></div></div>`).join("")}</div>`};
-  card("k-ghg","ghg","การปล่อยก๊าซเรือนกระจก","รวม Scope 1, 2 และ 3",a.ghg,"tCO₂e",2,"ghg",null,[["Scope 1 เชื้อเพลิง",a.gFuel],["Scope 2 ไฟฟ้า",a.gElec],["Scope 3 น้ำประปาและขยะ",a.gWater+a.gWaste]]);
-  card("k-elec","elec","ไฟฟ้า","Scope 2",a.elec,"kWh",0,"elec",a.gElec,[["เครื่องปรับอากาศ",a.aircon_kwh],["แสงสว่าง",a.lighting_kwh],["อุปกรณ์ไฟฟ้า",a.equipment_kwh]]);
-  card("k-water","water","น้ำประปา","Scope 3",a.water,"m³",2,"water",a.gWater,[["สำนักงาน",a.water_office_m3],["รดน้ำต้นไม้",a.water_garden_m3]]);
-  card("k-fuel","fuel","เชื้อเพลิง","Scope 1",a.fuel,"ลิตร",2,"fuel",a.gFuel,[["ดีเซล",a.diesel_l],["เบนซิน",a.gasoline_l]]);
-  card("k-waste","waste","ขยะ",cfg.emission_factors_kgco2e.waste_per_kg?"Scope 3":"ยังไม่รวมในยอดก๊าซเรือนกระจก",a.waste,"กก.",2,"waste",cfg.emission_factors_kgco2e.waste_per_kg?a.gWaste:null,[["ทั่วไป",a.waste_general_kg],["รีไซเคิล",a.waste_recycle_kg],["เปียก",a.waste_wet_kg],["อันตราย",a.waste_hazard_kg]]);
-  const ar=cfg.floor_area_m2,area=S.b?ar[S.b]:buildings.reduce((s,b)=>s+ar[b],0),lim=cfg.bec_limit_kwh_m2_year,eui=a.elec/area*12/sel.length,ok=eui<=lim;
+    $(id).innerHTML=`<h2><i></i>${name}</h2><p class="sub">${sub}</p><p class="big">${v===null?"–":fmt(v,d)} <small>${unit}</small></p>${dl}`+lines.map(l=>`<p class="co2">${l}</p>`).join("")+
+    `<div class="rows">${parts.map(p=>`<div class="row"><div><span>${esc(p[0])}</span><b>${fmt(p[1],d)}</b></div><div class="bar"><span style="width:${p[1]/tot*100}%"></span></div></div>`).join("")}</div>`};
+  const co=v=>`ปล่อยก๊าซ <b>${fmt(v,2)}</b> tCO₂e`,baht=(v,t)=>`${t} <b>${fmt(v)}</b> บาท`;
+  const each=k=>buildings.map(b=>["อาคาร "+b,agg(sel,b)[k]]);
+  const fm=sel.filter(m=>has("fuel",m)),fr=fm.length?`มีข้อมูล ${mName(fm[0])} – ${mName(fm.at(-1))}`:"ไม่มีข้อมูลในช่วงที่เลือก";
+  card("k-ghg","ghg","การปล่อยก๊าซเรือนกระจก",S.b?"เฉพาะไฟฟ้าและน้ำ เพราะเชื้อเพลิงไม่แยกอาคาร":fm.length<sel.length?`เชื้อเพลิงขาด ${sel.length-fm.length} จาก ${sel.length} เดือน`:"รวม Scope 1, 2 และ 3",a.ghg,"tCO₂e",2,delta("ghg"),[],
+    [...(S.b?[]:[["Scope 1 เชื้อเพลิง",a.gFuel]]),["Scope 2 ไฟฟ้า",a.gElec],[E.waste_per_kg&&!S.b?"Scope 3 น้ำและขยะ":"Scope 3 น้ำประปา",a.gWater+(S.b?0:a.gWaste)]]);
+  card("k-elec","elec","ไฟฟ้า","Scope 2",a.elec,"kWh",0,delta("elec"),[co(a.gElec),baht(a.elec*R.electricity_per_kwh,"ค่าไฟประมาณ")],each("elec"));
+  card("k-water","water","น้ำประปา","Scope 3",a.water,"m³",0,delta("water"),[co(a.gWater),baht(a.water*R.water_per_m3,"ค่าน้ำประมาณ"),"ประมาณการ: "+Object.entries(cfg.water_split_estimate).map(([n,r])=>`${esc(n)} <b>${fmt(a.water*r)}</b>`).join(" · ")+" m³"],each("water"));
+  card("k-fuel","fuel","เชื้อเพลิง","Scope 1 · รวมทุกอาคาร · "+fr,fm.length?a.fuel:null,"ลิตร",0,delta("fuel"),fm.length?[co(a.gFuel),baht(a.fuel_cost_baht,"ค่าน้ำมัน")]:[],fm.length?[["ดีเซล",a.diesel_l],["เบนซิน",a.gasoline_l]]:[]);
+  const L=cfg.legacy_totals,old="ยอดจากแดชบอร์ดเดิม ไม่เปลี่ยนตามตัวกรอง",wl=!months.some(m=>has("waste",m)),W=wl?L:a;
+  card("k-waste","waste","ขยะ",wl?old:E.waste_per_kg?"Scope 3 · รวมทุกอาคาร":"รวมทุกอาคาร · ยังไม่คิดก๊าซเรือนกระจก",sum(WASTE.map(c=>W[c])),"กก.",0,wl?"":delta("waste"),[],[["ทั่วไป",W.waste_general_kg],["รีไซเคิล",W.waste_recycle_kg],["เปียก",W.waste_wet_kg],["อันตราย",W.waste_hazard_kg]]);
+  const ar=cfg.floor_area_m2,area=S.b?ar[S.b]:sum(buildings.map(b=>ar[b])),lim=cfg.bec_limit_kwh_m2_year,eui=a.elec/area*12/sel.length,ok=eui<=lim;
   $("k-bec").style.setProperty("--c","var(--elec)");
-  $("k-bec").innerHTML=`<h2><i></i>ดัชนีการใช้พลังงาน เทียบเกณฑ์ BEC</h2><p class="sub">เฉลี่ยต่อปี จากข้อมูล ${sel.length} เดือน</p>`+(isFinite(eui)?
+  $("k-bec").innerHTML=`<h2><i></i>ดัชนีการใช้พลังงาน เทียบเกณฑ์ BEC</h2><p class="sub">ปรับเป็นค่าต่อปี จากข้อมูล ${sel.length} เดือน</p>`+(isFinite(eui)?
    `<p class="big">${fmt(eui,2)} <small>kWh/m²/ปี</small></p><p class="delta ${ok?"good":"bad"}">${ok?"✓ ผ่านเกณฑ์":"✕ เกินเกณฑ์"} BEC</p>
    <div class="rows"><div class="row"><div><span>เกณฑ์ไม่เกิน</span><b>${fmt(lim)} kWh/m²/ปี</b></div><div class="bar"><span style="width:${Math.min(100,eui/lim*100)}%"></span></div></div></div><p class="co2">ใช้ไป <b>${fmt(eui/lim*100,1)}%</b> ของเกณฑ์ · พื้นที่ ${fmt(area)} m²</p>`:
    '<p class="delta">ยังไม่ได้ใส่พื้นที่อาคารใน config.json</p>');
+  const vl=!months.some(m=>has("visitors",m)),vn=vl?L.visitors:a.visitors,vd=vl?L.visitors_per_day:a.open_days?a.visitors/a.open_days:0;
   $("k-vis").style.setProperty("--c","var(--water)");
-  $("k-vis").innerHTML=`<h2><i></i>ผู้มาติดต่อ</h2><p class="sub">ในช่วงที่เลือก</p><p class="big">${fmt(a.visitors)} <small>คน</small></p>${delta("visitors").replace(/ (good|bad)"/,'"')}
-   <p class="co2">เฉลี่ย <b>${a.days?fmt(a.visitors/a.days,2):"-"}</b> คน/วัน จาก ${fmt(a.days)} วันที่เก็บข้อมูล</p><p class="co2">ใช้ไฟฟ้าเฉลี่ย <b>${fmt(a.elec/sel.length)}</b> kWh/เดือน</p>`;
-  $("foot").textContent=`ช่วงข้อมูล ${mName(sel[0])} – ${mName(sel.at(-1))}`+(can?` · การเทียบปีฐานใช้เดือน ${TH[+pair[0].slice(5)-1]}–${TH[+pair.at(-1).slice(5)-1]} ปี ${y} กับช่วงเดียวกันปี ${by}`:"");
+  $("k-vis").innerHTML=`<h2><i></i>ผู้มาติดต่อ</h2><p class="sub">${vl?old:"รวมทุกอาคาร ในช่วงที่เลือก"}</p><p class="big">${fmt(vn)} <small>คน</small></p>${vl?"":delta("visitors",1)}<p class="co2">เฉลี่ย <b>${fmt(vd,2)}</b> คน/วัน</p>`;
+  $("foot").textContent=`ช่วงข้อมูล ${mName(sel[0])} – ${mName(sel.at(-1))} · ค่าไฟคิดที่ ${R.electricity_per_kwh} บาท/kWh ค่าน้ำ ${R.water_per_m3} บาท/m³`;
   $("table").innerHTML="<thead><tr><th>เดือน</th>"+Object.values(METRICS).map(m=>`<th>${m[0]} (${m[1]})</th>`).join("")+"</tr></thead><tbody>"+
-   sel.map(m=>{const v=agg([m]);return `<tr><td>${mName(m)}</td>${Object.entries(METRICS).map(([k,x])=>`<td>${fmt(v[k],x[2])}</td>`).join("")}</tr>`}).join("")+"</tbody>";
-  chart(sel);
+   sel.map(m=>{const v=agg([m]);return `<tr><td>${mName(m)}</td>${Object.entries(METRICS).map(([k,x])=>`<td>${has(k,m)?fmt(v[k],x[2])+(k=="ghg"&&!S.b&&!has("fuel",m)?"*":""):"–"}</td>`).join("")}</tr>`}).join("")+"</tbody><caption style='caption-side:bottom;text-align:left;padding-top:8px;color:var(--ink3)'>– ยังไม่มีข้อมูล · * ยังไม่รวมเชื้อเพลิง</caption>";
+  chart(sel);floorView(sel);
+}
+function floorView(sel){
+  const f=floors.filter(r=>r.building==S.fb&&sel.includes(r.month)&&r.kwh!==null),ms=[...new Set(f.map(r=>r.month))].sort();
+  if(!f.length){$("fsub").textContent="ไม่มีข้อมูลมิเตอร์ย่อยในช่วงที่เลือก";$("floors").innerHTML=$("flegend").innerHTML="";return}
+  const ty=m=>m=="LC1"?"li":m=="LC2"?"ou":m.startsWith("LAC")?"ac":"sp",by={},tt={ac:0,li:0,ou:0,sp:0};
+  f.forEach(r=>{const t=ty(r.meter);(by[r.floor]??={ac:0,li:0,ou:0,sp:0})[t]+=r.kwh;tt[t]+=r.kwh});
+  const total=sum(Object.values(tt)),main=agg(ms,S.fb).elec,fl=Object.entries(by).reverse(),mx=Math.max(...fl.map(x=>sum(Object.values(x[1]))));
+  $("fsub").textContent=`อาคาร ${S.fb} · ${mName(ms[0])} – ${mName(ms.at(-1))} · รวม ${fmt(total)} kWh คิดเป็น ${fmt(total/main*100,1)}% ของมิเตอร์หลัก`;
+  $("flegend").innerHTML=TYPES.map(([k,n])=>`<span style="--c:var(--m-${k})">${n} ${fmt(tt[k]/total*100,1)}%</span>`).join("");
+  $("floors").innerHTML=fl.map(([n,v])=>{const s=sum(Object.values(v));return `<div class="floor" title="${esc(n)}&#10;${TYPES.map(([k,t])=>t+": "+fmt(v[k])+" kWh").join("&#10;")}"><span>${esc(n)}</span><div class="stack">${TYPES.filter(([k])=>v[k]>0).map(([k])=>`<span style="--c:var(--m-${k});width:${v[k]/mx*100}%"></span>`).join("")}</div><b>${fmt(s)}</b></div>`}).join("");
 }
 function chart(sel){
-  const M=METRICS[S.metric],years=[...new Set(sel.map(m=>m.slice(0,4)))].slice(-2);
-  const col=y=>y==months.at(-1).slice(0,4)?"var(--cur)":"var(--base)";
+  const M=METRICS[S.metric],years=[...new Set(sel.map(m=>m.slice(0,4)))].slice(-3);
+  const col=y=>["var(--cur)","var(--base)","var(--old)"][months.at(-1).slice(0,4)-y]||"var(--old)";
   const W=Math.max(340,$("chart").clientWidth||1200),H=W<600?280:320,L=66,R=W<600?14:56,T=20,P=34;
-  const ser=years.map(y=>({y,p:sel.filter(m=>m.startsWith(y)).map(m=>[+m.slice(5)-1,agg([m])[S.metric]])}));
+  const ser=years.map(y=>({y,p:sel.filter(m=>m.startsWith(y)&&has(S.metric,m)).map(m=>[+m.slice(5)-1,agg([m])[S.metric],S.metric=="ghg"&&!S.b&&!has("fuel",m)])})).filter(s=>s.p.length);
+  $("ctitle").textContent=`${M[0]}รายเดือน (${M[1]})`+(S.b&&["fuel","waste"].includes(S.metric)?" รวมทุกอาคาร":"");
+  if(!ser.length){$("legend").innerHTML="";$("chart").innerHTML='<p class="sub" style="padding:40px 0">ยังไม่มีข้อมูลรายเดือนในช่วงที่เลือก</p>';return}
+  const part=ser.some(s=>s.p.some(p=>p[2]));
   const vs=ser.flatMap(s=>s.p.map(p=>p[1]));let lo=Math.min(...vs),hi=Math.max(...vs);const sp=(hi-lo)||hi||1;
   const raw=sp*1.2/4,pw=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(x=>x*pw).find(x=>x>=raw);
   lo=Math.max(0,Math.floor((lo-sp*.1)/st)*st);hi=Math.ceil((hi+sp*.05)/st)*st;
@@ -183,23 +220,22 @@ function chart(sel){
   TH.forEach((t,i)=>{if(W>=600||i%2==0)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${t}</text>`});
   ser.forEach(s=>{
     let d="",prev=-2;s.p.forEach(p=>{d+=(p[0]==prev+1?"L":"M")+X(p[0])+" "+Y(p[1]);prev=p[0]});
-    g+=`<path d="${d}" fill="none" stroke="${col(s.y)}" stroke-width="2.5" stroke-linejoin="round"/>`+s.p.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="${col(s.y)}" stroke="var(--card)" stroke-width="2"/>`).join("");
+    g+=`<path d="${d}" fill="none" stroke="${col(s.y)}" stroke-width="2.5" stroke-linejoin="round"/>`+s.p.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="${p[2]?"var(--card)":col(s.y)}" stroke="${p[2]?col(s.y):"var(--card)"}" stroke-width="2"/>`).join("");
     const e=s.p.at(-1);if(W>=600)g+=`<text x="${X(e[0])+10}" y="${Y(e[1])+5}" style="fill:var(--ink);font-weight:600">${s.y}</text>`});
-  $("ctitle").textContent=`${M[0]}รายเดือน (${M[1]})`;
-  $("legend").innerHTML=ser.map(s=>`<span style="--c:${col(s.y)}">ปี ${s.y}</span>`).join("")+(lo>0?"<em style='font-style:normal'>แกนตั้งไม่ได้เริ่มที่ 0</em>":"");
+  $("legend").innerHTML=ser.map(s=>`<span style="--c:${col(s.y)}">ปี ${s.y}</span>`).join("")+(lo>0?"<em style='font-style:normal'>แกนตั้งไม่ได้เริ่มที่ 0</em>":"")+(part?"<em style='font-style:normal'>○ ยังไม่รวมเชื้อเพลิง</em>":"");
   $("chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟ${M[0]}รายเดือน ดูตัวเลขได้ในตารางด้านล่าง">${g}<line id="cross" y1="${T}" y2="${H-P}" stroke="var(--ink3)" visibility="hidden"/></svg><div id="tip" hidden></div>`;
   const svg=$("chart").firstChild,tip=$("tip"),cr=svg.querySelector("#cross");
   svg.onpointermove=svg.onpointerdown=e=>{
     const b=svg.getBoundingClientRect(),i=Math.max(0,Math.min(11,Math.round(((e.clientX-b.left)*W/b.width-L)/((W-L-R)/11))));
     const l=ser.map(s=>[s.y,s.p.find(p=>p[0]==i)]).filter(x=>x[1]);if(!l.length){tip.hidden=true;cr.setAttribute("visibility","hidden");return}
-    tip.innerHTML=`<b>${TH[i]}</b><br>`+l.map(x=>`ปี ${x[0]}: <b>${fmt(x[1][1],M[2])}</b> ${M[1]}`).join("<br>");tip.hidden=false;
+    tip.innerHTML=`<b>${TH[i]}</b><br>`+l.map(x=>`ปี ${x[0]}: <b>${fmt(x[1][1],M[2])}</b> ${M[1]}${x[1][2]?" (ไม่รวมเชื้อเพลิง)":""}`).join("<br>");tip.hidden=false;
     cr.setAttribute("x1",X(i));cr.setAttribute("x2",X(i));cr.setAttribute("visibility","visible");
     const px=X(i)*b.width/W;tip.style.left=(px>b.width/2?px-tip.offsetWidth-12:px+12)+"px"};
   svg.onpointerleave=()=>{tip.hidden=true;cr.setAttribute("visibility","hidden")};
 }
 function seg(id,items,key){
   $(id).innerHTML=items.map(([v,t])=>`<button type="button" data-v="${esc(v)}" aria-pressed="${S[key]==v}">${esc(t)}</button>`).join("");
-  $(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;S[key]=b.dataset.v;[...$(id).children].forEach(x=>x.setAttribute("aria-pressed",x==b));render()};
+  $(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;S[key]=b.dataset.v;if(key=="b"&&S.b){S.fb=S.b;[...$("fb").children].forEach(x=>x.setAttribute("aria-pressed",x.dataset.v==S.b))}[...$(id).children].forEach(x=>x.setAttribute("aria-pressed",x==b));render()};
 }
 async function get(p){const r=await fetch(p,{cache:"no-cache"});if(!r.ok)throw Error("ไม่พบไฟล์ "+p);return r.text()}
 (async()=>{
@@ -207,15 +243,15 @@ async function get(p){const r=await fetch(p,{cache:"no-cache"});if(!r.ok)throw E
     const pre=window.PRELOAD;
     const c=pre?pre.config:await get("data/config.json");
     try{cfg=JSON.parse(c)}catch(e){throw Error("ไฟล์ config.json มีรูปแบบผิด ตรวจเครื่องหมาย , และ \" ให้ครบ")}
-    load(pre?pre.csv:await get("data/monthly.csv"));
+    const d={};for(const f of["monthly","shared","floors"])d[f]=pre?pre[f]:await get("data/"+f+".csv");load(d);
     document.title=cfg.title;$("title").textContent=cfg.title;$("org").textContent=cfg.organization;
     if(cfg.logo)$("logo").src=cfg.logo;else $("logo").remove();
-    if(cfg.sample_data)note("ข้อมูลตัวอย่าง: ยอดรวมทุกช่วงอ้างอิงจากภาพแดชบอร์ดเดิม ส่วนค่ารายเดือนและรายอาคารเป็นค่าจำลอง ห้ามนำไปอ้างอิง");
     $("awards").innerHTML=cfg.awards.map(a=>`<div class="award"><div class="pics">${a.images.map(i=>`<img src="${esc(i)}" alt="${esc(a.name+" "+a.year)}">`).join("")}</div><p>${esc(a.name)} ${esc(a.year)}</p><p>${esc(a.detail)}</p></div>`).join("");
-    S.from=months[0];S.to=months.at(-1);
+    S.from=months.includes(cfg.default_from)?cfg.default_from:months[0];S.to=months.at(-1);
     for(const k of["from","to"]){$(k).innerHTML=months.map(m=>`<option value="${m}">${mName(m)}</option>`).join("");$(k).value=S[k];
       $(k).onchange=()=>{S[k]=$(k).value;if(S.from>S.to){const o=k=="from"?"to":"from";S[o]=S[k];$(o).value=S[k]}render()}}
     seg("bld",[["","ทุกอาคาร"],...buildings.map(b=>[b,"อาคาร "+b])],"b");
+    seg("fb",[...new Set(floors.map(r=>r.building))].map(b=>[b,"อาคาร "+b]),"fb");
     seg("metric",Object.entries(METRICS).map(([k,m])=>[k,m[0]]),"metric");
     $("main").hidden=false;render();
     let w=innerWidth;addEventListener("resize",()=>{if(innerWidth!=w){w=innerWidth;render()}});

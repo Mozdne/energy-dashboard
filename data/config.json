@@ -2,20 +2,62 @@
   "title": "Building Utilities Dashboard",
   "organization": "การนิคมอุตสาหกรรมแห่งประเทศไทย (กนอ.)",
   "logo": "assets/logo.png",
-  "sample_data": true,
   "base_year": 2025,
-  "floor_area_m2": { "A": 16855, "B": 13790 },
+  "floor_area_m2": {
+    "A": 29482,
+    "B": 24145
+  },
   "bec_limit_kwh_m2_year": 171,
   "emission_factors_kgco2e": {
     "electricity_per_kwh": 0.4999,
-    "gasoline_per_litre": 2.5992,
-    "diesel_per_litre": 2.5992,
+    "gasoline_per_litre": 2.3517,
+    "diesel_per_litre": 2.6787,
     "water_per_m3": 1.8179,
     "waste_per_kg": 0
   },
+  "default_from": "2025-01",
+  "cost_rates_baht": {
+    "electricity_per_kwh": 4.44,
+    "water_per_m3": 16.66
+  },
+  "water_split_estimate": {
+    "สำนักงาน": 0.8,
+    "รดน้ำต้นไม้": 0.2
+  },
+  "legacy_totals": {
+    "visitors": 14955,
+    "visitors_per_day": 68.6,
+    "waste_general_kg": 75698.93,
+    "waste_recycle_kg": 8564.98,
+    "waste_wet_kg": 7989.68,
+    "waste_hazard_kg": 3962.81
+  },
   "awards": [
-    { "name": "BSA: Building Safety Awards", "year": "2025", "detail": "ระดับ Platinum", "images": ["assets/award_bsa_1.png", "assets/award_bsa_2.png"] },
-    { "name": "TGBI: Thai Green Building", "year": "2025", "detail": "ใบประกาศอาคารเขียว", "images": ["assets/award_tgbi_1.png", "assets/award_tgbi_2.png"] },
-    { "name": "MEA Energy Awards", "year": "2025", "detail": "รางวัลด้านการจัดการพลังงาน", "images": ["assets/award_mea.png"] }
+    {
+      "name": "BSA: Building Safety Awards",
+      "year": "2025",
+      "detail": "ระดับ Platinum",
+      "images": [
+        "assets/award_bsa_1.png",
+        "assets/award_bsa_2.png"
+      ]
+    },
+    {
+      "name": "TGBI: Thai Green Building",
+      "year": "2025",
+      "detail": "ใบประกาศอาคารเขียว",
+      "images": [
+        "assets/award_tgbi_1.png",
+        "assets/award_tgbi_2.png"
+      ]
+    },
+    {
+      "name": "MEA Energy Awards",
+      "year": "2025",
+      "detail": "รางวัลด้านการจัดการพลังงาน",
+      "images": [
+        "assets/award_mea.png"
+      ]
+    }
   ]
 }
